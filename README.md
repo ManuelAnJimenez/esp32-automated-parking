@@ -28,7 +28,7 @@ Sistema inteligente de estacionamiento multi-nivel basado en ESP32 con arquitect
 - **Autenticación**: Sistema de códigos aleatorios de 4 dígitos
 - **Tiempo Real**: Arquitectura FreeRTOS con múltiples tareas concurrentes
 - **Seguridad**: Mutex para sincronización, watchdog de 60 segundos
-- **Feedback Visual**: LCD I2C 16x2 + interfaz web responsive
+- **Feedback Visual**: LCD I2C 16x2 (muestra menú principal y acciones en tiempo real para usuarios cercanos) + interfaz web responsive
 - **Sensores IR**: 4 sensores infrarrojos para detección y posicionamiento
 - **Persistencia**: Almacenamiento en Preferences (EEPROM)
 
@@ -36,21 +36,27 @@ Sistema inteligente de estacionamiento multi-nivel basado en ESP32 con arquitect
 
 ### Arquitectura de Hardware
 
-El sistema utiliza un mecanismo de transporte vertical basado en:
+El sistema utiliza un mecanismo de transporte vertical basado en **2 cadenas con 4 catenarias** (2 por cadena):
 
 ```
-┌─────────────────────────────────────┐
-│    Sistema de 4 Catenarias + 2 Cadenas    │
-│                                     │
-│  Plataforma 1  ◄───┐               │
-│  Plataforma 2  ◄───┤               │
-│  Plataforma 3  ◄───┼─ Motor Paso  │
-│  Plataforma 4  ◄───┤   a Paso      │
-│  Plataforma 5  ◄───┤   (Stepper)   │
-│  Plataforma 6  ◄───┘               │
-│                                     │
-│  IR Sensores: HOME | MIN | PLUMA | ENTRADA │
-└─────────────────────────────────────┘
+          Motor Paso a Paso
+                │
+         ┌──────▼──────┐
+         │ Eje con 2   │
+         │ Catenarias  │ ◄─ Transmite movimiento
+         └──────┬──────┘
+                │
+       ┌────────┴────────┐
+       │                 │
+   Cadena 1          Cadena 2
+   (2 catenarias)    (2 catenarias)
+       │                 │
+   ┌───┴─────────────────┴───┐
+   │  Eslabones superiores   │ ◄─ Plataformas pegadas
+   │  Plataformas 1-6        │
+   └─────────────────────────┘
+
+   Sensores IR: HOME | MIN | BARRERA | PLATAFORMA
 ```
 
 #### Componentes Principales
@@ -61,8 +67,8 @@ El sistema utiliza un mecanismo de transporte vertical basado en:
 - Protección contra brownout
 
 **Actuadores:**
-- Motor paso a paso NEMA (5 RPM, aceleración 1.5 rad/s²)
-- Servomotor para barrera de entrada (90° cerrado, 0° abierto)
+- Motor paso a paso NEMA (5 RPM, aceleración 1.5 rad/s²) conectado al eje inferior
+- Servomotor como pluma/barrera para permitir el paso de vehículos (90° cerrado, 0° abierto)
 
 **Sensores (Todos IR):**
 1. **IR HOME (GPIO 25)**: Detecta posición de referencia (home)
@@ -71,9 +77,9 @@ El sistema utiliza un mecanismo de transporte vertical basado en:
 4. **IR PLATAFORMA (GPIO 32)**: Detecta vehículo sobre plataforma
 
 **Interfaz Humana:**
-- LCD I2C 16x2 (0x27)
-- Teclado matricial 4x4
-- LED indicador WiFi (GPIO 13)
+- LCD I2C 16x2 (dirección 0x27) - Muestra menú principal y feedback de todas las acciones en tiempo real
+- Teclado matricial 3x4 - Control local del sistema
+- LED indicador WiFi (GPIO 13) - Estado de conexión
 
 ### Arquitectura de Software
 
@@ -314,14 +320,43 @@ pio device monitor -b 115200
 - Reset emergencia: `1111`
 - Menú admin: `0000`
 
-### Indicadores LCD
+### Pantalla LCD (16x2)
 
+La LCD cumple dos funciones principales:
+
+**1. Menú Principal** (para usuarios cercanos al sistema):
 ```
 ┌────────────────┐
-│ Sistema Parking│  ← Línea 1: Estado
-│ 1=In 2=Out     │  ← Línea 2: Opciones/Info
+│1:Ingr 2:Retir  │  ← Opciones disponibles
+│3:Reset 4:Admin │  ← Funciones administrativas
 └────────────────┘
 ```
+
+**2. Feedback en Tiempo Real** (durante operaciones):
+```
+┌────────────────┐
+│Abriendo pluma  │  ← Acción actual
+│                │  ← Estado/Info adicional
+└────────────────┘
+
+┌────────────────┐
+│Codigo: 1234    │  ← Muestra código generado
+│Parking 2       │  ← Ubicación asignada
+└────────────────┘
+
+┌────────────────┐
+│Moviendo a P3   │  ← Movimiento del motor
+│Por favor espere│  ← Instrucción al usuario
+└────────────────┘
+```
+
+**Ejemplos de mensajes en tiempo real:**
+- "Esperando vehiculo" → Al iniciar ingreso
+- "Abriendo pluma" → Servo activándose
+- "Ingrese vehiculo" → Listo para entrar
+- "Codigo: XXXX" → Código asignado
+- "Moviendo a P#" → Motor en operación
+- "Ingreso completo" → Operación finalizada
 
 ## 📚 Documentación Técnica
 

@@ -12,52 +12,61 @@
 
 ## Visión General
 
-El sistema de estacionamiento automatizado utiliza una arquitectura mecánica basada en **4 catenarias y 2 cadenas** para el transporte vertical de 6 plataformas independientes. El control electrónico se realiza mediante un ESP32 que coordina sensores, actuadores e interfaces de usuario.
+El sistema de estacionamiento automatizado utiliza una arquitectura mecánica basada en **2 cadenas con 4 catenarias** (2 catenarias por cadena) para el transporte vertical de 6 plataformas independientes. El motor paso a paso se conecta a un eje inferior donde están montadas 2 catenarias que transmiten el movimiento a través de las cadenas. Las plataformas se fijan mediante eslabones superiores de las cadenas. El control electrónico se realiza mediante un ESP32 que coordina sensores, actuadores e interfaces de usuario.
 
 ## Sistema Mecánico
 
 ### Estructura de Catenarias y Cadenas
 
 ```
-Vista Lateral del Sistema:
+Vista Frontal del Sistema:
 
-    Motor Paso a Paso
-          ↓
-    ┌─────┴─────┐
-    │  Engranaje │
-    └─────┬─────┘
-          │
-    ╔═════╧═════╗
-    ║ Catenaria 1║────┐
-    ║ Catenaria 2║────┼─── Plataforma 1
-    ║ Catenaria 3║────┤
-    ║ Catenaria 4║────┘
-    ╠═══════════╣
-    ║  Cadena 1  ║────┐
-    ║  Cadena 2  ║────┼─── Plataforma 2
-    ╠═══════════╣    │
-    ║ Catenaria 1║────┤
-    ║ Catenaria 2║────┼─── Plataforma 3
-    ║ Catenaria 3║────┤
-    ║ Catenaria 4║────┘
-    ╠═══════════╣
-         ...
-    (6 plataformas en total)
-    ╠═══════════╣
-    ║ Sensor IR  ║ ← HOME (posición referencia)
-    ║  HOME      ║
-    ╠═══════════╣
-    ║ Sensor IR  ║ ← MIN (límite inferior)
-    ║   MIN      ║
-    ╚═══════════╝
+           Motor Paso a Paso (NEMA 17)
+                    │
+         ┌──────────▼──────────┐
+         │   Eje Inferior      │
+         │   ┌──────────────┐  │
+         │   │ Catenaria 1  │  │  } Montadas en el eje
+         │   │ Catenaria 2  │  │  } Transmiten movimiento
+         │   └──────────────┘  │
+         └──────────┬──────────┘
+                    │
+         ┌──────────┴──────────┐
+         │                     │
+    ┌────▼────┐          ┌────▼────┐
+    │ CADENA 1│          │ CADENA 2│
+    │         │          │         │
+    │ ┌─────┐ │          │ ┌─────┐ │
+    │ │Cat 1│ │          │ │Cat 3│ │  } 2 Catenarias
+    │ │Cat 2│ │          │ │Cat 4│ │  } por cadena
+    │ └─────┘ │          │ └─────┘ │
+    │         │          │         │
+    │ Eslabón │          │ Eslabón │  ← Plataformas pegadas
+    │ ┌─────┐ │          │ ┌─────┐ │     aquí (superiores)
+    │ │  P1 │ │          │ │  P4 │ │
+    │ ├─────┤ │          │ ├─────┤ │
+    │ │  P2 │ │          │ │  P5 │ │
+    │ ├─────┤ │          │ ├─────┤ │
+    │ │  P3 │ │          │ │  P6 │ │
+    │ └─────┘ │          │ └─────┘ │
+    └─────────┘          └─────────┘
+
+   ┌────────────────────────────────┐
+   │ IR HOME  (GPIO 25)             │ ← Posición referencia
+   └────────────────────────────────┘
+   ┌────────────────────────────────┐
+   │ IR MIN   (GPIO 33)             │ ← Límite inferior
+   └────────────────────────────────┘
 ```
 
 ### Características Mecánicas
 
-- **Plataformas**: 6 niveles independientes
-- **Sistema de tracción**: 4 catenarias + 2 cadenas
-- **Motor**: Paso a paso NEMA 17 (200 pasos/revolución)
-- **Velocidad**: 5 RPM (configurables)
+- **Plataformas**: 6 niveles independientes (3 por cadena)
+- **Sistema de tracción**: 2 cadenas, cada una con 2 catenarias (4 catenarias en total)
+- **Eje motor**: Montado en la parte inferior con 2 catenarias que transmiten movimiento
+- **Montaje de plataformas**: Fijadas a eslabones superiores de las cadenas
+- **Motor**: Paso a paso NEMA 17 (200 pasos/revolución) conectado al eje inferior
+- **Velocidad**: 5 RPM (configurable)
 - **Aceleración**: 1.5 rad/s² (perfil trapezoidal)
 - **Rango de movimiento**: HOME → Posición 1-6 → MIN
 
@@ -115,7 +124,9 @@ N/C      →   ENABLE (no conectado, driver siempre habilitado)
 - Recomendado: 1/16 microstepping para suavidad
 - Pasos efectivos: 200 × 16 = 3200 pasos/revolución
 
-### 3. Servomotor (Barrera)
+### 3. Servomotor (Pluma/Barrera)
+
+**Función**: Actúa como pluma elevable para permitir el paso de vehículos
 
 **SG90 o MG996R**
 
